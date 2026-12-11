@@ -5,3 +5,5 @@ policy.json
 policy.onnx
 zero.json
 random.json
+__pycache__/
+*.pyc
