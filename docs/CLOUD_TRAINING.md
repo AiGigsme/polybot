@@ -12,6 +12,11 @@ it, and **terminate the instance** so hourly billing stops.
   ≈ $0.34/hr Community Cloud / $0.89/hr Secure Cloud; Brev (NVIDIA's own
   cloud, has ready-made Isaac launchables) ≈ $0.35–1.00/hr depending on
   GPU; Vast.ai marketplace can be cheaper still but host quality varies.
+  **On Brev's "Launch instance" picker, choose `1x RTX 6000 (24 GB)` at
+  $0.69/hr** (14 vCPUs / 46 GiB RAM / 0.5 TiB SSD — enough disk + RAM;
+  training is GPU-bound). The A10 at $1.29/hr is the same 24 GB for
+  double; H100 ($3.79/hr) and multi-A100 cards ($7.96–25.52/hr) are
+  massive overkill for a first run.
 - **Image/OS:** Ubuntu 22.04/24.04 with NVIDIA driver preinstalled
   (RunPod/Brev default images qualify).
 - **Disk:** ≥100 GB (Isaac Lab `uv sync` env + checkpoints are chunky).
