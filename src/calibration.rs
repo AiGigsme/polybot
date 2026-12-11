@@ -113,9 +113,10 @@ pub fn sweep_joint(
     }
     let est = analyze_step_response(&t, &q, cmd[joint])
         .ok_or("step response never crossed thresholds (servo stuck? too-large tau?)")?;
+    let tau_s = est.tau_s.max(0.001);
     let model = ActuatorModel {
         delay_s: est.delay_s,
-        tau_s: est.tau_s.max(0.001),
+        tau_s,
         // residual steady-state error is a practical backlash proxy
         backlash_rad: (est.commanded_delta - est.achieved_delta).abs(),
         gain: if est.commanded_delta.abs() > 1e-9 {
@@ -123,6 +124,11 @@ pub fn sweep_joint(
         } else {
             1.0
         },
+        stiffness: 50.0,
+        // first-order-equivalent damping for the measured lag (tau ≈ kd/kp)
+        damping: (50.0 * tau_s).clamp(0.5, 8.0),
+        armature: 0.03,
+        effort_limit: 4.0,
     };
     Ok((model, est))
 }

@@ -1,8 +1,11 @@
 //! Simulated HAL: a deliberately small plant, NOT a physics engine.
 //!
 //! Two honest abstractions live here:
-//! 1. **Actuator model** per joint: command delay + first-order lag +
-//!    backlash deadband + gain. This is the sim-to-real gap in miniature:
+//! 1. **Actuator model** per joint: command delay + torque-level PD
+//!    (stiffness/damping vs armature inertia, effort-clamped) +
+//!    backlash deadband + gain — mirroring Isaac Lab's
+//!    DelayedImplicitActuatorCfg so Isaac-trained policies transfer into
+//!    this plant meaningfully. This is the sim-to-real gap in miniature:
 //!    cheap servos do not teleport. Parameters come from
 //!    [`crate::calibration`] sweeps of real hardware.
 //! 2. **Planar pitch plant**: pitch dynamics `theta'' = (g/L) sin(theta)
@@ -46,13 +49,42 @@ impl SimpleRng {
     }
 }
 
+fn default_stiffness() -> f64 {
+    50.0
+}
+fn default_damping() -> f64 {
+    3.0
+}
+fn default_armature() -> f64 {
+    0.03
+}
+fn default_effort() -> f64 {
+    4.0
+}
+
 /// Per-joint actuator behaviour (the "real servo" fingerprint).
+///
+/// Dynamics are torque-level PD with transport delay (mirroring Isaac
+/// Lab's DelayedImplicitActuatorCfg used by the Polybot training tasks):
+/// `tau = clamp(kp*(target_delayed - q) - kd*qd, ±effort) * gain`,
+/// integrated against `inertia + armature`. `tau_s` is retained as the
+/// first-order-equivalent lag used by calibration analysis and domain
+/// randomization sampling (damping is derived as `stiffness * tau_s`
+/// when sampling randomized instances, giving the same dominant pole).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ActuatorModel {
     pub delay_s: f64,
     pub tau_s: f64,
     pub backlash_rad: f64,
     pub gain: f64,
+    #[serde(default = "default_stiffness")]
+    pub stiffness: f64,
+    #[serde(default = "default_damping")]
+    pub damping: f64,
+    #[serde(default = "default_armature")]
+    pub armature: f64,
+    #[serde(default = "default_effort")]
+    pub effort_limit: f64,
 }
 
 impl Default for ActuatorModel {
@@ -63,6 +95,10 @@ impl Default for ActuatorModel {
             tau_s: 0.060,
             backlash_rad: 0.010,
             gain: 1.0,
+            stiffness: 50.0,
+            damping: 3.0,
+            armature: 0.03,
+            effort_limit: 4.0,
         }
     }
 }
@@ -96,7 +132,9 @@ impl Default for DomainRandomization {
 struct JointPlant {
     model: ActuatorModel,
     delay_line: VecDeque<f64>,
-    lagged: f64,
+    /// Dynamic joint state (before the backlash output stage).
+    q: f64,
+    qd: f64,
     actuated: f64,
     prev_actuated: f64,
 }
@@ -111,7 +149,8 @@ impl JointPlant {
         JointPlant {
             model,
             delay_line,
-            lagged: neutral,
+            q: neutral,
+            qd: 0.0,
             actuated: neutral,
             prev_actuated: neutral,
         }
@@ -120,17 +159,27 @@ impl JointPlant {
     fn step(&mut self, cmd: f64, dt: f64) {
         self.delay_line.push_back(cmd);
         let delayed = self.delay_line.pop_front().unwrap_or(cmd);
-        let tau = self.model.tau_s.max(1e-6);
-        let alpha = 1.0 - (-dt / tau).exp();
-        self.lagged += (self.model.gain * delayed - self.lagged) * alpha;
-        // Backlash: output only follows once input exits the deadband.
+        // Torque-level PD with effort clamp, integrated in substeps
+        // (semi-implicit Euler; stable for these gains at control dt).
+        let inertia = (self.model.armature + 0.002).max(1e-6);
+        let effort = self.model.effort_limit.max(1e-6);
+        let substeps = 4;
+        let sdt = dt / substeps as f64;
+        for _ in 0..substeps {
+            let tau = (self.model.stiffness * (delayed - self.q) - self.model.damping * self.qd)
+                .clamp(-effort, effort)
+                * self.model.gain;
+            self.qd += sdt * tau / inertia;
+            self.q += sdt * self.qd;
+        }
+        // Backlash: output only follows once the shaft exits the deadband.
         let half = 0.5 * self.model.backlash_rad;
-        let delta = self.lagged - self.actuated;
+        let delta = self.q - self.actuated;
         self.prev_actuated = self.actuated;
         if delta > half {
-            self.actuated = self.lagged - half;
+            self.actuated = self.q - half;
         } else if delta < -half {
-            self.actuated = self.lagged + half;
+            self.actuated = self.q + half;
         }
     }
 
@@ -217,11 +266,19 @@ impl PlanarSim {
     pub fn randomized(spec: &RobotSpec, dt: f64, dr: &DomainRandomization, seed: u64) -> Self {
         let mut rng = SimpleRng::new(seed);
         let models = (0..spec.joint_count())
-            .map(|_| ActuatorModel {
-                delay_s: rng.range(dr.delay_s.0, dr.delay_s.1),
-                tau_s: rng.range(dr.tau_s.0, dr.tau_s.1),
-                backlash_rad: rng.range(dr.backlash_rad.0, dr.backlash_rad.1),
-                gain: rng.range(dr.actuator_gain.0, dr.actuator_gain.1),
+            .map(|_| {
+                let tau_s = rng.range(dr.tau_s.0, dr.tau_s.1);
+                ActuatorModel {
+                    delay_s: rng.range(dr.delay_s.0, dr.delay_s.1),
+                    tau_s,
+                    backlash_rad: rng.range(dr.backlash_rad.0, dr.backlash_rad.1),
+                    gain: rng.range(dr.actuator_gain.0, dr.actuator_gain.1),
+                    stiffness: 50.0,
+                    // dominant-pole equivalence: tau ≈ damping/stiffness
+                    damping: 50.0 * tau_s,
+                    armature: 0.03,
+                    effort_limit: 4.0,
+                }
             })
             .collect();
         let tilt = rng.range(dr.initial_tilt_rad.0, dr.initial_tilt_rad.1);
@@ -415,18 +472,41 @@ mod tests {
         let mut sim = PlanarSim::new(&spec, 0.02, 0.15);
         let neutral = spec.neutral_positions();
         for _ in 0..500 {
-            // ideal PD on true pitch (upper bound; real loop uses estimator)
+            // Ideal PD on true pitch (upper bound; real loop uses estimator).
+            // Gains retuned for the PD plant (kp=0.7, kd=0.18): the old
+            // lag-plant gains (1.0/0.22) resonate with the faster actuator
+            // + transport delay (measured: kd>=0.3 diverges in replica).
             let mut cmd = neutral.clone();
             for (i, j) in spec.controllable().iter().enumerate() {
                 if j.name.contains("ankle") {
-                    cmd[i] = neutral[i] + 1.0 * sim.pitch + 0.22 * sim.pitch_dot;
+                    cmd[i] = neutral[i] + 0.7 * sim.pitch + 0.18 * sim.pitch_dot;
                 } else if j.name.contains("hip") {
-                    cmd[i] = neutral[i] + 0.5 * (sim.pitch + 0.22 * sim.pitch_dot);
+                    cmd[i] = neutral[i] + 0.5 * (0.7 * sim.pitch + 0.18 * sim.pitch_dot);
                 }
             }
             sim.step(&cmd);
         }
         assert!(sim.pitch.abs() < 0.05, "pitch {} after 10s", sim.pitch);
+    }
+
+    #[test]
+    fn pd_plant_is_stable_under_large_step() {
+        // Effort-clamped PD + armature must not explode (the failure mode
+        // that motivated the implicit-PD plant upgrade).
+        let spec = biped_like();
+        let mut sim = PlanarSim::new(&spec, 0.02, 0.0);
+        let mut cmd = spec.neutral_positions();
+        cmd[1] = 1.4; // ankle_l large step
+        for _ in 0..100 {
+            sim.step(&cmd);
+            for (i, v) in sim.joint_positions().iter().enumerate() {
+                assert!(v.is_finite() && v.abs() < 2.0, "joint {i} exploded: {v}");
+            }
+            for v in sim.joint_velocities() {
+                assert!(v.is_finite() && v.abs() < 30.0, "velocity exploded: {v}");
+            }
+        }
+        assert!(sim.joint_positions()[1] > 1.2, "should settle near target");
     }
 
     #[test]

@@ -30,6 +30,29 @@ you can't afford an interruption mid-run.
 
 ## Steps on the rented instance
 
+### Fresh-instance checklist (learned the hard way, Dec 2026)
+
+1. **Driver:** plain Ubuntu images on Brev may have *no* NVIDIA driver
+   (`nvidia-smi: command not found`, GPU visible in `lspci` as TU102).
+   Fix: `sudo apt-get update && sudo apt-get install -y nvidia-driver-570 linux-headers-$(uname -r)`,
+   then `sudo modprobe nvidia nvidia_uvm nvidia_modeset` — **no reboot
+   needed** (verified: driver 580.196.07, CUDA 13.0, loads live).
+   Isaac-Sim launchable images come with this preinstalled.
+2. **EULA:** only needed if `isaacsim` was pip-installed into the env
+   (Kit launcher): prefix commands with `OMNI_KIT_ACCEPT_EULA=YES`.
+   Kit-less Newton training needs neither Isaac Sim nor the EULA.
+3. **Polybot tasks:** `git clone` the public Polybot repo, copy
+   `training/isaaclab_polybot/contrib_polybot/` into
+   `IsaacLab/source/isaaclab_tasks/isaaclab_tasks/contrib/polybot/`
+   (converted USD assets are committed in the repo — no conversion
+   step needed), verify with `uv run isaaclab list_envs --keyword Polybot`.
+4. **Monitoring:** training runs detached (`setsid nohup … > log 2>&1 &`);
+   check `grep "Learning iteration" log | tail -1`, `Mean reward`,
+   `fell_over`, and for rough also `Curriculum/terrain_levels`.
+   **Do not stop/restart mid-run if avoidable:** checkpoints do not
+   preserve terrain curriculum levels (restart = mass-demote to level 0,
+   ~1,000 iterations to re-climb). Export at a checkpoint, then stop.
+
 ```bash
 # 1. Toolchain (per the official tutorial)
 curl -LsSf https://astral.sh/uv/install.sh | sh
