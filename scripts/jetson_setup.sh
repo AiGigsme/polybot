@@ -56,6 +56,23 @@ else
   echo "no can0 on this carrier (normal for USB-CAN setups; build still fine)"
 fi
 
+echo "--- ONNX Runtime (JetPack libstdc++ is too old for ort's prebuilt binaries) ---"
+# ort rc15's prebuilt aarch64 binaries need GLIBCXX >= 3.4.31 (GCC 13);
+# JetPack 6 / Ubuntu 22.04 ships 3.4.30. Microsoft's official 1.31.0
+# aarch64 build needs only <= 3.4.22, so install it system-wide and
+# dynamic-link against it (ORT_PREFER_DYNAMIC_LINK=1).
+ORT_DIR="$HOME/onnxruntime-linux-aarch64-1.31.0"
+if [ ! -d "$ORT_DIR" ]; then
+  curl -L -o /tmp/onnxruntime.tgz \
+    https://github.com/microsoft/onnxruntime/releases/download/v1.31.0/onnxruntime-linux-aarch64-1.31.0.tgz
+  tar xzf /tmp/onnxruntime.tgz -C "$HOME"
+fi
+sudo cp "$ORT_DIR"/lib/libonnxruntime.so* /usr/local/lib/
+sudo ldconfig
+export ORT_LIB_LOCATION="$ORT_DIR/lib"
+export ORT_PREFER_DYNAMIC_LINK=1
+export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"  # 8 GB RAM: gentler link parallelism
+
 echo "--- build polybot (onnx,serial,can) ---"
 cargo build --release --features onnx,serial,can
 
