@@ -23,11 +23,17 @@ build caches; `cargo` target dirs grow to GBs.)
 
 ## 1. Get the code onto the Jetson
 
-From your main machine (adjust user/host):
+On the Jetson (repo is private `AiGigsme/polybot` — needs your GitHub
+credentials/token on the board):
+
+```bash
+git clone https://github.com/AiGigsme/polybot.git ~/polybot
+```
+
+…or rsync from your main machine (adjust user/host):
 
 ```bash
 rsync -av --exclude target ./polybot/ <user>@<jetson-ip>:~/polybot/
-# or: copy via USB stick / git clone when a remote exists
 ```
 
 ## 2. Automated setup + build + smoke test
