@@ -23,8 +23,8 @@ build caches; `cargo` target dirs grow to GBs.)
 
 ## 1. Get the code onto the Jetson
 
-On the Jetson (repo is private `AiGigsme/polybot` — needs your GitHub
-credentials/token on the board):
+On the Jetson (repo is public `AiGigsme/polybot` — clone works with no
+credentials):
 
 ```bash
 git clone https://github.com/AiGigsme/polybot.git ~/polybot

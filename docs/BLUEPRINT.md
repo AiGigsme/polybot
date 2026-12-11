@@ -1,7 +1,7 @@
 # Polybot — Blueprint for a Standalone Rust Robotics Platform
 
 **Status: v0.1.0, built and verified on this machine (no robot attached).**
-**Repository:** [github.com/AiGigsme/polybot](https://github.com/AiGigsme/polybot) (private; its own repo — the workspace-root Forge repo gitignores this sibling project).
+**Repository:** [github.com/AiGigsme/polybot](https://github.com/AiGigsme/polybot) (public; its own repo — the workspace-root Forge repo gitignores this sibling project).
 **Inspiration:** the Open Duck Mini / Microduck workflow NVIDIA showcased —
 train a locomotion policy in a GPU simulator on a desktop, export it, run it
 at a strict fixed rate on a small onboard computer (Jetson Orin Nano 8GB),
