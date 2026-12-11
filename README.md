@@ -17,12 +17,11 @@ verification evidence behind every claim. Training spec:
 
 ## Quickstart (no hardware needed)
 
-All commands below run **inside the `polybot/` directory** (if you're in the
-workspace root first: `cd polybot` — the binary is
-`./target/release/polybot` relative to this folder, not the workspace root).
+All commands below run **inside this directory** (`~/polybot`, a standalone
+project — the binary is `./target/release/polybot` relative to this folder).
 
 ```bash
-cd polybot   # if not already here: ~/Documents/Default Project/polybot
+cd ~/polybot
 cargo build --release
 
 # 1. The body blueprint -> policy dimensions are derived automatically
