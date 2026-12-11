@@ -26,6 +26,51 @@ prev_action | cmd_vx,vy,yaw]`.
 - Actions: deviations from neutral × `output_scale` (recommend 0.5 rad),
   clipped to URDF limits in the env; the Rust watchdog re-clamps anyway.
 
+## The official Microduck workflow (Isaac Lab 3.0 + Newton)
+
+The workflow Jensen Huang's Microduck demo used is public, step by step:
+
+- **Tutorial (start here):** [Train in Simulation, Deploy on a Real
+  Robot: Microduck with Isaac Lab 3.0](https://huggingface.co/blog/nvidia/microduck-isaac-lab-sim-to-real)
+  (Hugging Face × NVIDIA, Oct 2026) — install, train, export ONNX, deploy.
+- **NVIDIA blog:** [Using AI Agents to Teach Robots Like Microduck to Walk
+  in Simulation](https://developer.nvidia.com/blog/using-ai-agents-to-teach-robots-like-microduck-to-walk-in-simulation)
+  — the full agent-assisted pipeline (scene assembly in Isaac Sim,
+  training in Isaac Lab, physics in Newton).
+- **Code:** [IsaacLab](https://github.com/isaac-sim/IsaacLab) (BSD-3;
+  `isaaclab_mimic` Apache-2.0) · [Newton](https://github.com/newton-physics/newton)
+  (Apache-2.0, Linux Foundation — Disney Research / Google DeepMind /
+  NVIDIA) · [Isaac Sim license FAQ](https://docs.isaacsim.omniverse.nvidia.com/latest/common/license-faq.html).
+
+What the tutorial does, in brief: on a **Linux workstation with a
+supported NVIDIA GPU**, `git clone` Isaac Lab, `uv sync`, then train the
+ready-made Microduck tasks (`IsaacContrib-Velocity-Flat-MicroDuck` /
+`-Rough-MicroDuck`, 61 obs → 14 joint targets, 4096 parallel envs,
+`presets=backlash`): Newton/MJWarp physics with BAM actuator models
+(servos modelled with firmware limits, friction, delay, backlash) plus
+domain randomization over mass/CoM, friction, joint inertia, encoder
+offsets, battery voltage/sag, command latency, terrain, pushes, and
+per-joint backlash. RSL-RL playback auto-exports `policy.onnx`;
+Microduck's onboard runtime loads it directly (Microduck Arena on HF
+compares/submits policies).
+
+Licence nuance for Isaac Sim specifically: the **source is Apache-2.0**
+(since 5.0), but running it needs the Omniverse Kit SDK + NVIDIA assets
+under separate NVIDIA terms (free to use; redistribution/services can
+trigger an AI Enterprise licence). The **kit-less Newton path in Isaac
+Lab 3.0 does not need Isaac Sim at all** — that's the fully-open route
+and the one Polybot's M2 should target.
+
+How this maps to Polybot: Microduck's env is for *that* robot
+(61→14). Polybot robots need their own Isaac Lab task generated from
+our contract (`polybot spec` above) — same stack, same actuator/backlash
+modelling ideas (our `ActuatorModel{delay,tau,backlash,gain}` ⇄ BAM +
+backlash preset + the DR list above). Training needs a CUDA GPU
+workstation/cloud (thousands of parallel envs; the tutorial's headline
+1.25M steps/s is a 16-GPU setup) — **the Jetson is the deployment
+target** (ONNX inference, which Polybot already runs), not the training
+rig, and a Mac without CUDA can't run Isaac Lab.
+
 ## Env sketch (Isaac Lab / MuJoCo)
 
 - Robot model: the same URDF (MJCF conversion is MuJoCo-native; for Isaac
