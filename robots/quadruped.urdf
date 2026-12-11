@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Small quadruped: 4 legs x (hip pitch, knee pitch) = 8 controllable joints. -->
+<robot name="quadruped">
+  <link name="base_link">
+    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="1.20"/>
+      <inertia ixx="0.008" ixy="0" ixz="0" iyy="0.01" iyz="0" izz="0.006"/></inertial>
+  </link>
+
+  <link name="thigh_fl"/><link name="shank_fl"/>
+  <link name="thigh_fr"/><link name="shank_fr"/>
+  <link name="thigh_rl"/><link name="shank_rl"/>
+  <link name="thigh_rr"/><link name="shank_rr"/>
+
+  <joint name="hip_fl" type="revolute">
+    <parent link="base_link"/><child link="thigh_fl"/>
+    <origin xyz="0.16 0.09 0" rpy="0 0 0"/><axis xyz="0 1 0"/>
+    <limit lower="-1.4" upper="1.4" effort="6.0" velocity="5.0"/>
+  </joint>
+  <joint name="knee_fl" type="revolute">
+    <parent link="thigh_fl"/><child link="shank_fl"/>
+    <origin xyz="0 0 -0.16" rpy="0 0 0"/><axis xyz="0 1 0"/>
+    <limit lower="-2.4" upper="0.3" effort="6.0" velocity="5.0"/>
+  </joint>
+
+  <joint name="hip_fr" type="revolute">
+    <parent link="base_link"/><child link="thigh_fr"/>
+    <origin xyz="0.16 -0.09 0" rpy="0 0 0"/><axis xyz="0 1 0"/>
+    <limit lower="-1.4" upper="1.4" effort="6.0" velocity="5.0"/>
+  </joint>
+  <joint name="knee_fr" type="revolute">
+    <parent link="thigh_fr"/><child link="shank_fr"/>
+    <origin xyz="0 0 -0.16" rpy="0 0 0"/><axis xyz="0 1 0"/>
+    <limit lower="-2.4" upper="0.3" effort="6.0" velocity="5.0"/>
+  </joint>
+
+  <joint name="hip_rl" type="revolute">
+    <parent link="base_link"/><child link="thigh_rl"/>
+    <origin xyz="-0.16 0.09 0" rpy="0 0 0"/><axis xyz="0 1 0"/>
+    <limit lower="-1.4" upper="1.4" effort="6.0" velocity="5.0"/>
+  </joint>
+  <joint name="knee_rl" type="revolute">
+    <parent link="thigh_rl"/><child link="shank_rl"/>
+    <origin xyz="0 0 -0.16" rpy="0 0 0"/><axis xyz="0 1 0"/>
+    <limit lower="-2.4" upper="0.3" effort="6.0" velocity="5.0"/>
+  </joint>
+
+  <joint name="hip_rr" type="revolute">
+    <parent link="base_link"/><child link="thigh_rr"/>
+    <origin xyz="-0.16 -0.09 0" rpy="0 0 0"/><axis xyz="0 1 0"/>
+    <limit lower="-1.4" upper="1.4" effort="6.0" velocity="5.0"/>
+  </joint>
+  <joint name="knee_rr" type="revolute">
+    <parent link="thigh_rr"/><child link="shank_rr"/>
+    <origin xyz="0 0 -0.16" rpy="0 0 0"/><axis xyz="0 1 0"/>
+    <limit lower="-2.4" upper="0.3" effort="6.0" velocity="5.0"/>
+  </joint>
+
+  <sensor name="body_imu" type="imu"><rate_hz value="200"/></sensor>
+</robot>

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Mobile manipulator: differential-drive base (2 continuous wheel joints,
+  rolling mode) + one 2-link arm in the sagittal plane
+  (shoulder_pitch, elbow_pitch) + prismatic gripper (0 = closed,
+  0.04 m = fully open). Walking mode is a simulator locomotion profile
+  over this same base (see src/world.rs) -- the arm/task half is identical.
+  Joint order = policy order: 5 joints -> 33-dim contract observation.
+  Arm angles are pitch about Y; the planar simulator measures shoulder
+  angle from forward-horizontal, positive up.
+-->
+<robot name="mobile_manipulator">
+  <link name="base_link">
+    <inertial><origin xyz="0 0 0.15" rpy="0 0 0"/><mass value="2.20"/>
+      <inertia ixx="0.02" ixy="0" ixz="0" iyy="0.02" iyz="0" izz="0.03"/></inertial>
+  </link>
+  <link name="wheel_l"/>
+  <link name="wheel_r"/>
+  <link name="upper_arm">
+    <inertial><origin xyz="0.15 0 0" rpy="0 0 0"/><mass value="0.25"/>
+      <inertia ixx="0.001" ixy="0" ixz="0" iyy="0.001" iyz="0" izz="0.0002"/></inertial>
+  </link>
+  <link name="forearm">
+    <inertial><origin xyz="0.13 0 0" rpy="0 0 0"/><mass value="0.18"/>
+      <inertia ixx="0.0008" ixy="0" ixz="0" iyy="0.0008" iyz="0" izz="0.0002"/></inertial>
+  </link>
+  <link name="gripper"/>
+  <link name="wrist_tool"/>
+
+  <joint name="wheel_l_joint" type="continuous">
+    <parent link="base_link"/><child link="wheel_l"/>
+    <origin xyz="0 0.11 0.09" rpy="0 0 0"/><axis xyz="0 1 0"/>
+    <limit lower="0" upper="0" effort="6.0" velocity="12.0"/>
+  </joint>
+  <joint name="wheel_r_joint" type="continuous">
+    <parent link="base_link"/><child link="wheel_r"/>
+    <origin xyz="0 -0.11 0.09" rpy="0 0 0"/><axis xyz="0 1 0"/>
+    <limit lower="0" upper="0" effort="6.0" velocity="12.0"/>
+  </joint>
+
+  <joint name="shoulder_pitch" type="revolute">
+    <parent link="base_link"/><child link="upper_arm"/>
+    <origin xyz="0.05 0 0.35" rpy="0 0 0"/><axis xyz="0 1 0"/>
+    <limit lower="-1.4" upper="2.0" effort="5.0" velocity="3.0"/>
+  </joint>
+  <joint name="elbow_pitch" type="revolute">
+    <parent link="upper_arm"/><child link="forearm"/>
+    <origin xyz="0.30 0 0" rpy="0 0 0"/><axis xyz="0 1 0"/>
+    <limit lower="-2.6" upper="2.6" effort="4.0" velocity="3.5"/>
+  </joint>
+  <joint name="gripper_joint" type="prismatic">
+    <parent link="forearm"/><child link="gripper"/>
+    <origin xyz="0.26 0 0" rpy="0 0 0"/><axis xyz="1 0 0"/>
+    <limit lower="0" upper="0.04" effort="2.0" velocity="0.2"/>
+  </joint>
+  <joint name="tool_joint" type="fixed">
+    <parent link="gripper"/><child link="wrist_tool"/>
+    <origin xyz="0.10 0 0" rpy="0 0 0"/><axis xyz="0 0 1"/>
+  </joint>
+
+  <sensor name="body_imu" type="imu"><rate_hz value="200"/></sensor>
+</robot>

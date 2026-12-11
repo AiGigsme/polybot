@@ -1,0 +1,8 @@
+{
+  "gravity_scale": [0.95, 1.05],
+  "actuator_gain": [0.85, 1.15],
+  "delay_s": [0.01, 0.04],
+  "tau_s": [0.04, 0.09],
+  "backlash_rad": [0.002, 0.02],
+  "initial_tilt_rad": [-0.05, 0.05]
+}

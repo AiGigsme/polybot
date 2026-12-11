@@ -1,0 +1,44 @@
+[package]
+name = "polybot"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.74"
+description = "Hardware-agnostic Rust robotics platform: URDF blueprint -> simulated/real HAL -> safety watchdog -> policy inference at a fixed control rate. Inspired by Open Duck Mini / Microduck workflows."
+license = "MIT"
+
+[lib]
+name = "polybot"
+path = "src/lib.rs"
+
+[[bin]]
+name = "polybot"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+quick-xml = "0.38"
+
+# Optional hardware/inference integrations. The default build needs none of
+# these (and works on a laptop with no robot attached); enable them on the
+# Jetson / bench machine:
+#   cargo build --release --features onnx,serial        # Jetson Orin Nano
+#   cargo build --release --features onnx,serial,can    # + SocketCAN (Linux)
+ort = { version = "2.0.0-rc.15", optional = true }
+serialport = { version = "4", optional = true }
+
+# SocketCAN only exists on Linux (the Jetson target); the crate's build
+# script refuses other platforms, so scope the dependency accordingly.
+[target.'cfg(target_os = "linux")'.dependencies]
+socketcan = { version = "3", optional = true }
+
+[features]
+default = []
+onnx = ["dep:ort"]
+serial = ["dep:serialport"]
+can = ["dep:socketcan"]
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
