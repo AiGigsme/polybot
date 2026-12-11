@@ -69,7 +69,9 @@ backlash preset + the DR list above). Training needs a CUDA GPU
 workstation/cloud (thousands of parallel envs; the tutorial's headline
 1.25M steps/s is a 16-GPU setup) — **the Jetson is the deployment
 target** (ONNX inference, which Polybot already runs), not the training
-rig, and a Mac without CUDA can't run Isaac Lab.
+rig, and a Mac without CUDA can't run Isaac Lab. Don't own a GPU box?
+Rent one by the hour — see [`docs/CLOUD_TRAINING.md`](../docs/CLOUD_TRAINING.md)
+for instance sizing, current prices, and the train→export→terminate runbook.
 
 ## Env sketch (Isaac Lab / MuJoCo)
 

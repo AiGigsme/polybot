@@ -1,0 +1,88 @@
+# Renting a cloud GPU for training (first runbook)
+
+Goal: run the official Microduck tutorial
+([HF × NVIDIA](https://huggingface.co/blog/nvidia/microduck-isaac-lab-sim-to-real))
+on a rented Linux + NVIDIA GPU instance, export `policy.onnx`, download
+it, and **terminate the instance** so hourly billing stops.
+
+## What to rent
+
+- **GPU:** RTX 4090 24 GB class (or L40S 48 GB if you want headroom for
+  rough-terrain at 4096 envs). Prices checked Dec 2026: RunPod RTX 4090
+  ≈ $0.34/hr Community Cloud / $0.89/hr Secure Cloud; Brev (NVIDIA's own
+  cloud, has ready-made Isaac launchables) ≈ $0.35–1.00/hr depending on
+  GPU; Vast.ai marketplace can be cheaper still but host quality varies.
+- **Image/OS:** Ubuntu 22.04/24.04 with NVIDIA driver preinstalled
+  (RunPod/Brev default images qualify).
+- **Disk:** ≥100 GB (Isaac Lab `uv sync` env + checkpoints are chunky).
+- **Budget for the first experiment:** plan 2–5 hours including setup
+  and oopses → roughly **$1–5** at RunPod rates. Set a hard mental cap
+  and terminate when done; storage also bills (~$0.05/GB/mo, small).
+
+Community/spot capacity is cheapest but can be reclaimed — export
+checkpoints/ONNX promptly and keep copies locally. Secure/on-demand if
+you can't afford an interruption mid-run.
+
+## Steps on the rented instance
+
+```bash
+# 1. Toolchain (per the official tutorial)
+curl -LsSf https://astral.sh/uv/install.sh | sh
+source "$HOME/.local/bin/env"
+git clone --branch main https://github.com/isaac-sim/IsaacLab.git
+cd IsaacLab && uv sync
+
+# 2. Confirm the Microduck tasks exist
+uv run isaaclab list_envs --keyword MicroDuck --show_presets
+
+# 3. Train (start FLAT — cheapest/fastest sanity run)
+uv run isaaclab train \
+  --rl_library rsl_rl \
+  --task IsaacContrib-Velocity-Flat-MicroDuck \
+  --num_envs 4096 \
+  presets=backlash
+# If VRAM OOMs on a 24 GB card, retry with --num_envs 2048 (slower learning per hour, same result eventually).
+# Rough-terrain variant: --task IsaacContrib-Velocity-Rough-MicroDuck
+
+# 4. Evaluate + auto-export ONNX (RSL-RL playback writes exported/policy.onnx)
+uv run isaaclab play \
+  --rl_library rsl_rl \
+  --task IsaacContrib-Velocity-Flat-MicroDuck \
+  --checkpoint latest --num_envs 16 --viz newton_gl \
+  presets=backlash
+ls -lh exported/
+```
+
+## Get the artifacts home, then STOP the instance
+
+```bash
+# from your Mac/laptop:
+scp <instance>:~/IsaacLab/exported/policy.onnx ~/polybot-policy.onnx
+scp <instance>:~/IsaacLab/logs/... ./training-logs/   # optional, for debugging
+```
+
+Then **terminate/delete the pod** in the provider console (stopping may
+still bill storage; deleting ends compute billing). Verify in the
+console that it's gone — an idle instance left running is the classic
+way a $2 experiment becomes $200.
+
+## What the exported policy is (and isn't)
+
+`policy.onnx` from the tutorial takes Microduck's 61 observations →
+14 joint targets. It runs on a **Microduck robot** (or in Microduck
+Arena on Hugging Face). It does **not** plug into Polybot's robots
+directly — different body, different observation layout (our contract:
+`polybot spec robots/biped_duck.urdf` → 37→6). The point of this first
+run is proving the pipeline end-to-end; Polybot's own task (M2) reuses
+the same stack with our contract, actuator models, and DR ranges —
+see `training/README.md`.
+
+## After the run
+
+1. Sanity-check the ONNX: Polybot's runtime loads ONNX via
+   `--features onnx` (`policy.act` path) — dims will mismatch our
+   robots, which is expected; the check is that `ort` loads/serves it.
+2. Note wall-clock training time + steps/s on the rented GPU — that
+   calibrates how big a Polybot training run to budget for.
+3. Record the outcome in `tools/results.tsv`-style notes (provider,
+   GPU, hours, cost) before renting again.
