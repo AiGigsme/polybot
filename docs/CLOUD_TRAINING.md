@@ -9,16 +9,21 @@ it, and **terminate the instance** so hourly billing stops.
 
 - **GPU:** RTX 4090 24 GB class (or L40S 48 GB if you want headroom for
   rough-terrain at 4096 envs). Prices checked Dec 2026: RunPod RTX 4090
-  ≈ $0.34/hr Community Cloud / $0.89/hr Secure Cloud; Brev (NVIDIA's own
-  cloud, has ready-made Isaac launchables) ≈ $0.35–1.00/hr depending on
-  GPU; Vast.ai marketplace can be cheaper still but host quality varies.
-  **On Brev's "Launch instance" picker, choose `1x RTX 6000 (24 GB)` at
-  $0.69/hr** (14 vCPUs / 46 GiB RAM / 0.5 TiB SSD — enough disk + RAM;
-  training is GPU-bound). The A10 at $1.29/hr is the same 24 GB for
-  double; H100 ($3.79/hr) and multi-A100 cards ($7.96–25.52/hr) are
-  massive overkill for a first run.
-- **Image/OS:** Ubuntu 22.04/24.04 with NVIDIA driver preinstalled
-  (RunPod/Brev default images qualify).
+  ≈ $0.34/hr Community Cloud / $0.89/hr Secure Cloud; Vast.ai marketplace
+  can be cheaper still but host quality varies.
+  **Provider actually used for our runs: Lambda
+  ([cloud.lambda.com](https://cloud.lambda.com), formerly
+  cloud.lambdalabs.com) — instance type `gpu_1x_rtx6000`
+  (Quadro RTX 6000, 24 GB, 14 vCPUs / 46 GiB RAM / 512 GiB SSD) at
+  $0.69/hr.** That picker also lists A10 24 GB at $1.29/hr (same VRAM,
+  double price), H100 at $3.79/hr, and multi-A100 cards at
+  $7.96–25.52/hr (massive overkill for a first run).
+  (Earlier drafts of this runbook misidentified the provider as Brev —
+  the consoles look alike; Lambda's pricing page matches our instance
+  specs exactly.)
+- **Image/OS:** Ubuntu 22.04/24.04. Note Lambda's plain Ubuntu image
+  has **no NVIDIA driver preinstalled** — see the fresh-instance
+  checklist below (driver 570 install + live `modprobe`, no reboot).
 - **Disk:** ≥100 GB (Isaac Lab `uv sync` env + checkpoints are chunky).
 - **Budget for the first experiment:** plan 2–5 hours including setup
   and oopses → roughly **$1–5** at RunPod rates. Set a hard mental cap
@@ -32,7 +37,7 @@ you can't afford an interruption mid-run.
 
 ### Fresh-instance checklist (learned the hard way, Dec 2026)
 
-1. **Driver:** plain Ubuntu images on Brev may have *no* NVIDIA driver
+1. **Driver:** plain Ubuntu images on Lambda may have *no* NVIDIA driver
    (`nvidia-smi: command not found`, GPU visible in `lspci` as TU102).
    Fix: `sudo apt-get update && sudo apt-get install -y nvidia-driver-570 linux-headers-$(uname -r)`,
    then `sudo modprobe nvidia nvidia_uvm nvidia_modeset` — **no reboot
