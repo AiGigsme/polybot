@@ -3,6 +3,8 @@
 spec.json
 policy.json
 policy.onnx
+*.onnx.data
+.DS_Store
 zero.json
 random.json
 __pycache__/
