@@ -13,7 +13,7 @@ the training↔runtime contract, hardware BOM, safety case, roadmap, and the
 verification evidence behind every claim. Training spec:
 [training/README.md](training/README.md).
 
-**Repository:** [github.com/AiGigsme/polybot](https://github.com/AiGigsme/polybot) (public). On the Jetson: `git clone https://github.com/AiGigsme/polybot.git` — no credentials needed (see [docs/JETSON.md](docs/JETSON.md)).
+**Repository:** [github.com/AiGigsme/polybot](https://github.com/AiGigsme/polybot) (public) · **Wiki:** [github.com/AiGigsme/polybot/wiki](https://github.com/AiGigsme/polybot/wiki). On the Jetson: `git clone https://github.com/AiGigsme/polybot.git` — no credentials needed (see [docs/JETSON.md](docs/JETSON.md)).
 
 ## Quickstart (no hardware needed)
 
